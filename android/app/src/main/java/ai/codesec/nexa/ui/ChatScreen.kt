@@ -13,6 +13,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.painterResource
 import ai.codesec.nexa.R
 import androidx.compose.foundation.combinedClickable
@@ -532,12 +534,15 @@ private fun EmptyChatState(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 60.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 16.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_mobilellm_logo),
@@ -567,7 +572,7 @@ private fun EmptyChatState(
                 lineHeight = 22.sp
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Text(
                 text = "Support up to 10 images per chat\nand 1 audio clip up to 30 seconds.",
@@ -577,12 +582,12 @@ private fun EmptyChatState(
                 lineHeight = 19.sp
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Quick suggestion chips
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SuggestionPromptCard(
                     prompt = "Explain quantum computing in simple terms",
@@ -597,6 +602,7 @@ private fun EmptyChatState(
                     onClick = { onSelectPrompt("Write a python script for continuous batching") }
                 )
             }
+            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }

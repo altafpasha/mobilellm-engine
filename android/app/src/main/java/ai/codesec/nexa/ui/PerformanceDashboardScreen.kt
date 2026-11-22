@@ -492,11 +492,13 @@ fun PerformanceDashboardScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val backendLabel = when (uiState.preferredBackend) {
+                        BackendType.OPENCL -> "Qualcomm Adreno OpenCL"
                         BackendType.VULKAN -> "Vulkan GPU (Adreno 740/750)"
                         BackendType.CPU_NEON -> "CPU ARM NEON (128-bit)"
                         else -> "Auto Backend"
                     }
                     val accelLabel = when (uiState.preferredBackend) {
+                        BackendType.OPENCL -> "Qualcomm OpenCL 3.0 / Adreno Vector Pipeline"
                         BackendType.VULKAN -> "Direct SPIR-V / mul_mm (Adreno Safe)"
                         else -> "128-bit Vector SIMD (NEON)"
                     }
@@ -619,9 +621,9 @@ fun PerformanceDashboardScreen(
                         ) {
                             Text(
                                 text = if (uiState.isModelLoaded)
-                                    "Tap 'Run Suite' to benchmark throughput across CPU thread configurations."
+                                    "Tap 'Run (32T)' to benchmark throughput on the current backend."
                                 else
-                                    "Load a model in the Lab to run multi-thread benchmarks.",
+                                    "Load a model in the Lab to run hardware throughput benchmarks.",
                                 fontSize = 12.sp,
                                 color = Color(0xFF94A39D)
                             )
