@@ -9,9 +9,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.painterResource
+import ai.codesec.nexa.R
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -409,13 +412,14 @@ private fun TopChatNavigationBar(
                         .padding(horizontal = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Title: Icon + AI Chat in Coral
+                    // Title: MobileLLM Logo + AI Chat in Coral
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Chat,
-                            contentDescription = null,
-                            tint = BrandCoral,
-                            modifier = Modifier.size(16.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_mobilellm_logo),
+                            contentDescription = "MobileLLM Logo",
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(4.dp))
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -535,6 +539,17 @@ private fun EmptyChatState(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(bottom = 60.dp)
         ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_mobilellm_logo),
+                contentDescription = "MobileLLM Logo",
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.dp, StudioBorder, RoundedCornerShape(18.dp))
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             Text(
                 text = "AI Chat",
                 fontSize = 32.sp,
