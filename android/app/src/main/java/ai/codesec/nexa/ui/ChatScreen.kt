@@ -247,6 +247,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         ModelSelectorBottomSheet(
             uiState = uiState,
             onSelectModel = { file -> viewModel.loadModel(file) },
+            onImportModel = { uri -> viewModel.importModel(uri, context.contentResolver) },
             onOpenModelLibrary = { viewModel.setScreen(NexaScreen.MODELS) },
             onDismiss = { viewModel.setModelSelectorOpen(false) }
         )

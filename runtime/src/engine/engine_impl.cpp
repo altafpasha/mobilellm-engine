@@ -183,6 +183,25 @@ Status EngineImpl::initialize(const EngineConfig& config) noexcept {
 #endif
     }
 
+    if (!registry.has_backend(BackendType::OPENCL)) {
+#ifdef MOBILELLM_ENABLE_LLAMACPP
+        registry.register_backend(
+            BackendType::OPENCL,
+            []() { return std::make_unique<LlamaCppBackend>(); },
+            []() {
+                void* h = dlopen("libOpenCL.so", RTLD_NOW | RTLD_LOCAL);
+                if (!h) h = dlopen("/vendor/lib64/libOpenCL.so", RTLD_NOW | RTLD_LOCAL);
+                if (h) { dlclose(h); return true; }
+                return false;
+            }
+        );
+#else
+        registry.register_backend(BackendType::OPENCL, []() {
+            return std::make_unique<MockBackend>();
+        });
+#endif
+    }
+
     if (!backend_) {
         backend_ = registry.create(BackendType::AUTO);
         if (!backend_) {
@@ -852,7 +871,7 @@ Status EngineImpl::switch_backend(BackendType target) noexcept {
     for (auto& [m_id, m_entry] : models_) {
         ModelLoadConfig load_cfg = m_entry.load_config;
         load_cfg.preferred_backend = target;
-        if (target == BackendType::CPU_NEON) {
+        if (target == BackendType::CPU_NEON || target == BackendType::OPENCL) {
             load_cfg.n_gpu_layers = 0;
         } else if (target == BackendType::VULKAN && load_cfg.n_gpu_layers <= 0) {
             load_cfg.n_gpu_layers = 99;

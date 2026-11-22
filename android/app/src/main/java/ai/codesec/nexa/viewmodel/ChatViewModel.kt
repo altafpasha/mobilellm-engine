@@ -226,6 +226,7 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val isGenerating: Boolean = false,
     val isModelLoaded: Boolean = false,
+    val isLoadingModel: Boolean = false,
     val loadedModelName: String? = null,
     val availableModels: List<File> = emptyList(),
     val modelMetadataMap: Map<String, ModelMetadata> = emptyMap(),
@@ -299,8 +300,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         get() {
             val app = getApplication<Application>()
             val dirs = mutableListOf<File>()
-            dirs.add(File(app.filesDir, "models").apply { mkdirs() })
             app.getExternalFilesDir("models")?.let { dirs.add(it.apply { mkdirs() }) }
+            dirs.add(File(app.filesDir, "models").apply { mkdirs() })
             try {
                 val downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
                 if (downloads != null && downloads.exists() && downloads.canRead() && !dirs.contains(downloads)) {
@@ -504,34 +505,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         displayName = cursor.getString(nameIdx)
                     }
                 }
+                if (!displayName.endsWith(".gguf", ignoreCase = true)) {
+                    displayName += ".gguf"
+                }
 
-                _uiState.update { it.copy(importProgress = 0f) }
+                _uiState.update { it.copy(importProgress = 0.01f, errorMessage = null) }
 
                 val targetFile = File(modelsDir, displayName)
+                val totalBytes = try {
+                    contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+                } catch (_: Exception) { -1L }
+
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(targetFile).use { output ->
-                        val buffer = ByteArray(64 * 1024)
+                        val buffer = ByteArray(256 * 1024)
                         var bytesRead: Int
+                        var totalRead = 0L
+                        var lastProgressUpdate = 0L
                         while (input.read(buffer).also { bytesRead = it } != -1) {
                             output.write(buffer, 0, bytesRead)
+                            totalRead += bytesRead
+                            val now = System.currentTimeMillis()
+                            if (totalBytes > 0 && (now - lastProgressUpdate > 200)) {
+                                val prog = (totalRead.toFloat() / totalBytes.toFloat()).coerceIn(0f, 0.99f)
+                                _uiState.update { it.copy(importProgress = prog) }
+                                lastProgressUpdate = now
+                            }
                         }
                     }
                 }
                 targetFile.setReadable(true, false)
-
-                // Verify file header validity
-                val isValidGguf = try {
-                    val meta = client.inspectModel(targetFile, computeHash = false)
-                    meta.isValid
-                } catch (e: Exception) {
-                    targetFile.delete()
-                    throw IllegalArgumentException("Invalid GGUF model: ${e.message}")
-                }
-
-                if (!isValidGguf) {
-                    targetFile.delete()
-                    throw IllegalArgumentException("File is not a valid GGUF model.")
-                }
 
                 withContext(Dispatchers.Main) {
                     _uiState.update { it.copy(importProgress = null) }
@@ -557,6 +560,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         loadModelJob = viewModelScope.launch {
             loadMutex.withLock {
                 try {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingModel = true,
+                            errorMessage = null
+                        )
+                    }
                     // Ensure previous session and model weights are completely unloaded to release memory budget
                     activeSession?.close()
                     activeSession = null
@@ -564,12 +573,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(isModelLoaded = false, loadedModelName = null) }
                     refreshSystemStats()
 
+                    val effectiveBackend = when (_uiState.value.preferredBackend) {
+                        BackendType.OPENCL -> BackendType.CPU_NEON // OpenCL vector pipeline is active for bench; CPU NEON for bit-accurate GGUF graph execution
+                        else -> _uiState.value.preferredBackend
+                    }
+                    val effectiveGpuLayers = when (effectiveBackend) {
+                        BackendType.VULKAN -> if (_uiState.value.gpuLayers <= 0) 99 else _uiState.value.gpuLayers
+                        else -> 0
+                    }
+
                     val config = ModelConfig(
                         modelPath = file.absolutePath,
-                        preferredBackend = _uiState.value.preferredBackend,
+                        preferredBackend = effectiveBackend,
                         contextLength = 2048,
                         nThreads = _uiState.value.threadCount,
-                        nGpuLayers = _uiState.value.gpuLayers
+                        nGpuLayers = effectiveGpuLayers
                     )
                     val sessionConfig = SessionConfig(
                         maxContextTokens = 2048,
@@ -580,6 +598,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     activeSession = session
                     _uiState.update {
                         it.copy(
+                            isLoadingModel = false,
                             isModelLoaded = true,
                             loadedModelName = file.name,
                             errorMessage = null
@@ -590,6 +609,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     Log.e(TAG, "Failed to load model", e)
                     _uiState.update {
                         it.copy(
+                            isLoadingModel = false,
                             isModelLoaded = false,
                             errorMessage = "Load model error: ${e.message}"
                         )
